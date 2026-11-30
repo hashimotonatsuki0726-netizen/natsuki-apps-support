@@ -18,7 +18,7 @@
 | なに着る？ | `com.kyounofuku.app` |
 | 計画｜建物実例 ○×マスター | `com.kenchikumaster.app` |
 | 親御アラート | `com.oyagoalert.app` |
-| あと何日？ | `com.atonannichi.app` |
+| あと何日？ | `com.atonannichi.countdown` |
 
 いずれのアプリも、アカウント登録は不要です。当方が利用者の氏名・住所・電話番号・メールアドレスをアプリの利用にあたって取得することはありません。
 
