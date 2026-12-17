@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<meta name="referrer" content="no-referrer" />
+<title>合言葉パス（PassSeed 16）パスワード復元ツール｜オフライン計算</title>
+<meta name="description" content="『合言葉パス』で作ったパスワードを、ブラウザだけで同じ手順で作り直す復元ツールです。入力はどこにも送信されません。" />
+<style>
+  :root {
+    --bg: #0B1220;
+    --card: #111B2E;
+    --card-2: #16233A;
+    --line: #24344F;
+    --ink: #E8EEF9;
+    --ink-soft: #A7B4C9;
+    --emerald: #10B981;
+    --emerald-dark: #0B8F65;
+    --warn: #F5B841;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
+    line-height: 1.75;
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+  }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 56px; }
+  header { text-align: center; padding: 12px 0 4px; }
+  .logo {
+    display: inline-block;
+    font-size: 0.78rem;
+    letter-spacing: 0.14em;
+    color: var(--emerald);
+    border: 1px solid rgba(16, 185, 129, 0.5);
+    border-radius: 999px;
+    padding: 3px 12px;
+    margin-bottom: 10px;
+  }
+  h1 { font-size: 1.28rem; line-height: 1.5; margin: 0 0 6px; }
+  .lead { color: var(--ink-soft); font-size: 0.9rem; margin: 0 0 4px; }
+  .formula {
+    margin: 14px 0 18px;
+    text-align: center;
+    font-size: 0.95rem;
+    color: var(--ink-soft);
+  }
+  .formula b { color: var(--ink); }
+  .formula span { color: var(--emerald); padding: 0 6px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px 14px;
+    margin-bottom: 14px;
+  }
+  label.field { display: block; margin-bottom: 14px; }
+  label.field:last-child { margin-bottom: 0; }
+  .label-row { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .label-row .name { font-weight: 600; font-size: 0.95rem; }
+  .label-row .hint { color: var(--ink-soft); font-size: 0.78rem; }
+  .badge {
+    font-size: 0.72rem;
+    color: var(--emerald);
+    border: 1px solid rgba(16, 185, 129, 0.5);
+    border-radius: 999px;
+    padding: 1px 8px;
+  }
+  input[type="text"], input[type="number"], select {
+    width: 100%;
+    background: var(--card-2);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 12px;
+    font-size: 16px;
+    font-family: inherit;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  input[type="text"]:focus, input[type="number"]:focus, select:focus {
+    outline: none;
+    border-color: var(--emerald);
+  }
+  #master { border: 2px solid var(--emerald); }
+  .classes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .chip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: var(--card-2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 8px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    user-select: none;
+  }
+  .chip input { width: 18px; height: 18px; accent-color: var(--emerald); margin: 0; }
+  .chip.on { border-color: var(--emerald); background: rgba(16, 185, 129, 0.12); }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 2px 0;
+    font-size: 0.9rem;
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+  .toggle input { width: 20px; height: 20px; accent-color: var(--emerald); margin: 0; }
+  button.primary {
+    width: 100%;
+    background: var(--emerald);
+    color: #04140E;
+    border: 0;
+    border-radius: 14px;
+    padding: 15px 16px;
+    font-size: 1.02rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  button.primary:active { background: var(--emerald-dark); }
+  button.primary[disabled] { opacity: 0.55; }
+  .error {
+    color: #FFB4A8;
+    background: rgba(255, 120, 100, 0.1);
+    border: 1px solid rgba(255, 120, 100, 0.35);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 0.88rem;
+    margin-top: 12px;
+    display: none;
+  }
+  #result-card { display: none; }
+  .result-label { font-size: 0.8rem; color: var(--ink-soft); letter-spacing: 0.06em; margin-bottom: 6px; }
+  .result {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1.2rem;
+    letter-spacing: 0.03em;
+    word-break: break-all;
+    background: var(--card-2);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    border-radius: 12px;
+    padding: 14px 12px;
+    min-height: 56px;
+    line-height: 1.5;
+  }
+  .result-actions { display: flex; gap: 10px; margin-top: 10px; }
+  .result-actions button {
+    flex: 1;
+    background: var(--card-2);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px;
+    font-size: 0.92rem;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .result-actions button.copied { border-color: var(--emerald); color: var(--emerald); }
+  .result-meta { color: var(--ink-soft); font-size: 0.78rem; margin-top: 8px; word-break: break-all; }
+  h2 { font-size: 1rem; margin: 22px 0 8px; }
+  .note {
+    color: var(--ink-soft);
+    font-size: 0.86rem;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+  }
+  .note ul { margin: 6px 0 0; padding-left: 1.1em; }
+  .note li { margin-bottom: 6px; }
+  .note b { color: var(--ink); }
+  .privacy {
+    margin-top: 16px;
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+    text-align: center;
+  }
+  .privacy strong { color: var(--emerald); }
+  footer { text-align: center; color: #6C7A91; font-size: 0.76rem; margin-top: 28px; }
+  footer a { color: #8FA1BC; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="logo">PASSSEED 16</div>
+    <h1>パスワード復元ツール</h1>
+    <p class="lead">『合言葉パス』で作ったパスワードを、同じ合言葉から作り直します。</p>
+  </header>
+
+  <div class="formula"><b>合言葉</b><span>×</span><b>サービス名</b><span>＝</span><b>パスワード</b></div>
+
+  <form id="form" class="card" autocomplete="off" novalidate>
+    <label class="field" for="master">
+      <div class="label-row"><span class="name">秘密の合言葉</span><span class="badge">🔑 必須</span></div>
+      <input type="text" id="master" name="master" placeholder="例: ちゃちゃまるのおひるね" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" />
+      <div class="label-row" style="margin-top:6px"><span class="hint">前後の空白は無視されます。ひらがなで統一するのがおすすめです。</span></div>
+    </label>
+
+    <label class="field" for="service">
+      <div class="label-row"><span class="name">サービス名</span></div>
+      <input type="text" id="service" name="service" placeholder="例: amazon" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" />
+      <div class="label-row" style="margin-top:6px"><span class="hint">大文字・小文字、全角・半角、前後の空白は区別しません。</span></div>
+    </label>
+
+    <div class="field">
+      <div class="label-row"><span class="name">文字数</span></div>
+      <select id="length">
+        <option>8</option><option>10</option><option>12</option><option>14</option>
+        <option selected>16</option><option>20</option><option>24</option>
+        <option>28</option><option>32</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <div class="label-row"><span class="name">使う文字</span></div>
+      <div class="classes">
+        <label class="chip on"><input type="checkbox" value="upper" checked /><span>A-Z 大文字</span></label>
+        <label class="chip on"><input type="checkbox" value="lower" checked /><span>a-z 小文字</span></label>
+        <label class="chip on"><input type="checkbox" value="digit" checked /><span>0-9 数字</span></label>
+        <label class="chip"><input type="checkbox" value="symbol" /><span>記号 !@#</span></label>
+      </div>
+    </div>
+
+    <div class="row-2">
+      <label class="field" for="generation" style="margin-bottom:0">
+        <div class="label-row"><span class="name">世代</span></div>
+        <input type="number" id="generation" value="1" min="1" max="99" step="1" inputmode="numeric" />
+      </label>
+      <div class="field" style="margin-bottom:0">
+        <div class="label-row"><span class="name">紛らわしい文字</span></div>
+        <label class="toggle"><input type="checkbox" id="excludeAmbiguous" /><span>0 O 1 l I を除く</span></label>
+      </div>
+    </div>
+  </form>
+
+  <button type="button" class="primary" id="go">パスワードを作る</button>
+  <div class="error" id="error"></div>
+
+  <div class="card" id="result-card">
+    <div class="result-label">できたパスワード</div>
+    <div class="result" id="result"></div>
+    <div class="result-actions">
+      <button type="button" id="copy">コピー</button>
+      <button type="button" id="hide">隠す</button>
+    </div>
+    <div class="result-meta" id="result-meta"></div>
+  </div>
+
+  <h2>うまくいかないとき</h2>
+  <div class="note">
+    <ul>
+      <li><b>アプリと同じ条件にしてください。</b>文字数・文字種・「紛らわしい文字を除く」・世代が1つでも違うと、別のパスワードになります。アプリの「サービス」タブのメモに条件が残っています。</li>
+      <li><b>合言葉は1文字も変えずに。</b>ひらがな・カタカナ・漢字の違い、途中の空白や大文字小文字も区別されます（全角英数は半角と同じ扱い）。</li>
+      <li><b>サービス名は同じサービスなら同じ結果。</b>「Ａｍａｚｏｎ 」「amazon」は同じです。</li>
+      <li><b>パスワードを変えたくなったら「世代」を上げます。</b>同じ合言葉でも別のパスワードになります（1〜99）。</li>
+    </ul>
+  </div>
+
+  <p class="privacy">このページは<strong>通信しません</strong>。入力した合言葉もできたパスワードも、サーバーにもこの端末の保存領域にも残りません。<br />計算は、お使いのブラウザの中だけで行います。</p>
+
+  <footer>
+    合言葉パス（PassSeed 16）／ 作り方 <code>PassSeed16 v1</code><br />
+    <a href="https://hashimotonatsuki0726-netizen.github.io/natsuki-apps-support/">アプリのプライバシーポリシー</a>
+  </footer>
+</main>
+
+<script>
+/* == PassSeed restore core (start) == */
+/*
+ * 『合言葉パス』（PassSeed 16）オフライン復元ページ用の計算部分。
+ *
+ * アプリの src/lib/generator.ts / src/lib/sha256.ts と同じ手順を、
+ * ブラウザ標準の Web Crypto API（PBKDF2-HMAC-SHA256 と SHA-256）だけで実装したもの。
+ * 外部との通信は一切しない（入力も結果も、どこにも送らない・保存しない）。
+ *
+ * アプリと同じ結果になることは tools/verify_web_restore.cjs が、
+ * アプリ本体の generatePassword() と突き合わせて検査する。
+ */
+(function (global) {
+  'use strict';
+
+  var CHAR_CLASSES = ['upper', 'lower', 'digit', 'symbol'];
+
+  var CHARSETS = {
+    upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+    lower: 'abcdefghijklmnopqrstuvwxyz',
+    digit: '0123456789',
+    symbol: '!#$%&*+-=?@^_'
+  };
+
+  var AMBIGUOUS_CHARS = '0O1lI';
+
+  var MIN_LENGTH = 8;
+  var MAX_LENGTH = 32;
+  var MAX_GENERATION = 99;
+  var PBKDF2_ITERATIONS = 10000;
+  var ALGORITHM_VERSION = 'v1';
+
+  function normalizeService(name) {
+    return String(name).normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  function normalizeMaster(phrase) {
+    return String(phrase).normalize('NFKC').replace(/^\s+|\s+$/g, '');
+  }
+
+  function buildPool(classes, excludeAmbiguous) {
+    var seen = {};
+    var pool = '';
+    for (var c = 0; c < CHAR_CLASSES.length; c += 1) {
+      var charClass = CHAR_CLASSES[c];
+      if (classes.indexOf(charClass) === -1) continue;
+      var chars = CHARSETS[charClass];
+      for (var i = 0; i < chars.length; i += 1) {
+        var ch = chars[i];
+        if (excludeAmbiguous && AMBIGUOUS_CHARS.indexOf(ch) !== -1) continue;
+        if (seen[ch]) continue;
+        seen[ch] = true;
+        pool += ch;
+      }
+    }
+    return pool;
+  }
+
+  function buildSaltContext(input) {
+    var classes = CHAR_CLASSES.filter(function (charClass) {
+      return input.classes.indexOf(charClass) !== -1;
+    }).join(',');
+    return [
+      'PassSeed16|' + ALGORITHM_VERSION,
+      'service=' + normalizeService(input.service),
+      'length=' + input.length,
+      'classes=' + classes,
+      'excludeAmbiguous=' + (input.excludeAmbiguous ? 1 : 0),
+      'generation=' + input.generation
+    ].join('|');
+  }
+
+  function validateOptions(options) {
+    var length = options.length;
+    if (!Number.isInteger(length) || length < MIN_LENGTH || length > MAX_LENGTH) {
+      throw new Error('文字数は' + MIN_LENGTH + '〜' + MAX_LENGTH + 'で指定してください');
+    }
+    if (!Array.isArray(options.classes) || options.classes.length === 0) {
+      throw new Error('使う文字種を1つ以上選んでください');
+    }
+    for (var i = 0; i < options.classes.length; i += 1) {
+      if (CHAR_CLASSES.indexOf(options.classes[i]) === -1) {
+        throw new Error('文字種の指定が正しくありません');
+      }
+    }
+    if (options.classes.length > length) {
+      throw new Error('文字数が文字種の数より少ないため作れません');
+    }
+    if (
+      !Number.isInteger(options.generation) ||
+      options.generation < 1 ||
+      options.generation > MAX_GENERATION
+    ) {
+      throw new Error('世代は1〜' + MAX_GENERATION + 'で指定してください');
+    }
+  }
+
+  function utf8Bytes(text) {
+    return new TextEncoder().encode(text);
+  }
+
+  async function sha256(bytes) {
+    return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  }
+
+  async function pbkdf2Sha256(passwordBytes, saltBytes) {
+    var key = await crypto.subtle.importKey('raw', passwordBytes, { name: 'PBKDF2' }, false, [
+      'deriveBits'
+    ]);
+    var bits = await crypto.subtle.deriveBits(
+      {
+        name: 'PBKDF2',
+        salt: saltBytes,
+        iterations: PBKDF2_ITERATIONS,
+        hash: 'SHA-256'
+      },
+      key,
+      256
+    );
+    return new Uint8Array(bits);
+  }
+
+  async function deriveSeed(input) {
+    return pbkdf2Sha256(
+      utf8Bytes(normalizeMaster(input.master)),
+      utf8Bytes(buildSaltContext(input))
+    );
+  }
+
+  /** 種からバイト列を作る（SHA-256 のカウンタ方式。アプリと同じ並び） */
+  async function createByteStream(seed) {
+    var block = new Uint8Array(0);
+    var position = 0;
+    var counter = 0;
+
+    async function refill() {
+      var input = new Uint8Array(seed.length + 4);
+      input.set(seed);
+      input[seed.length] = (counter >>> 24) & 0xff;
+      input[seed.length + 1] = (counter >>> 16) & 0xff;
+      input[seed.length + 2] = (counter >>> 8) & 0xff;
+      input[seed.length + 3] = counter & 0xff;
+      counter += 1;
+      block = await sha256(input);
+      position = 0;
+    }
+
+    async function nextByte() {
+      if (position >= block.length) await refill();
+      var value = block[position];
+      position += 1;
+      return value;
+    }
+
+    /** 0〜max-1 の整数を、偏りが出ないように選ぶ（棄却サンプリング） */
+    async function nextInt(max) {
+      if (max <= 1) return 0;
+      var limit = Math.floor(0x100000000 / max) * max;
+      for (;;) {
+        var b1 = await nextByte();
+        var b2 = await nextByte();
+        var b3 = await nextByte();
+        var b4 = await nextByte();
+        var value = b1 * 0x1000000 + b2 * 0x10000 + b3 * 0x100 + b4;
+        if (value < limit) return value % max;
+      }
+    }
+
+    return { nextInt: nextInt };
+  }
+
+  /** パスワードを作る（アプリと同じ入力なら、アプリと同じ文字列） */
+  async function generatePassword(input) {
+    validateOptions(input);
+    if (!normalizeMaster(input.master)) {
+      throw new Error('秘密の合言葉を入力してください');
+    }
+    if (!normalizeService(input.service)) {
+      throw new Error('サービス名を入力してください');
+    }
+
+    var seed = await deriveSeed(input);
+    var stream = await createByteStream(seed);
+
+    var selected = CHAR_CLASSES.filter(function (charClass) {
+      return input.classes.indexOf(charClass) !== -1;
+    });
+    var pools = selected.map(function (charClass) {
+      var chars = Array.from(CHARSETS[charClass]).filter(function (ch) {
+        return !(input.excludeAmbiguous && AMBIGUOUS_CHARS.indexOf(ch) !== -1);
+      });
+      return chars;
+    });
+
+    // 1. 選んだ文字種ごとに1文字ずつ必ず入れる
+    var chars = [];
+    for (var p = 0; p < pools.length; p += 1) {
+      var pool = pools[p];
+      chars.push(pool[await stream.nextInt(pool.length)]);
+    }
+
+    // 2. 残りは選んだ文字種の全部から選ぶ
+    var union = Array.from(buildPool(selected, input.excludeAmbiguous));
+    while (chars.length < input.length) {
+      chars.push(union[await stream.nextInt(union.length)]);
+    }
+
+    // 3. 決まった手順で混ぜる（Fisher-Yates）
+    for (var i = chars.length - 1; i > 0; i -= 1) {
+      var j = await stream.nextInt(i + 1);
+      var temp = chars[i];
+      chars[i] = chars[j];
+      chars[j] = temp;
+    }
+
+    return chars.join('');
+  }
+
+  var api = {
+    CHAR_CLASSES: CHAR_CLASSES,
+    CHARSETS: CHARSETS,
+    AMBIGUOUS_CHARS: AMBIGUOUS_CHARS,
+    MIN_LENGTH: MIN_LENGTH,
+    MAX_LENGTH: MAX_LENGTH,
+    MAX_GENERATION: MAX_GENERATION,
+    PBKDF2_ITERATIONS: PBKDF2_ITERATIONS,
+    ALGORITHM_VERSION: ALGORITHM_VERSION,
+    normalizeService: normalizeService,
+    normalizeMaster: normalizeMaster,
+    buildSaltContext: buildSaltContext,
+    generatePassword: generatePassword
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  } else {
+    global.PassSeedRestore = api;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+/* == PassSeed restore core (end) == */
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var core = window.PassSeedRestore;
+
+  var form = document.getElementById('form');
+  var masterEl = document.getElementById('master');
+  var serviceEl = document.getElementById('service');
+  var lengthEl = document.getElementById('length');
+  var generationEl = document.getElementById('generation');
+  var excludeEl = document.getElementById('excludeAmbiguous');
+  var classInputs = Array.prototype.slice.call(document.querySelectorAll('.classes input[type="checkbox"]'));
+  var goBtn = document.getElementById('go');
+  var errorEl = document.getElementById('error');
+  var resultCard = document.getElementById('result-card');
+  var resultEl = document.getElementById('result');
+  var resultMeta = document.getElementById('result-meta');
+  var copyBtn = document.getElementById('copy');
+  var hideBtn = document.getElementById('hide');
+
+  var currentPassword = '';
+  var copiedTimer = null;
+
+  classInputs.forEach(function (input) {
+    input.addEventListener('change', function () {
+      input.closest('.chip').classList.toggle('on', input.checked);
+    });
+  });
+
+  function selectedClasses() {
+    return core.CHAR_CLASSES.filter(function (charClass) {
+      return classInputs.some(function (input) {
+        return input.value === charClass && input.checked;
+      });
+    });
+  }
+
+  function showError(message) {
+    errorEl.textContent = message;
+    errorEl.style.display = 'block';
+  }
+
+  function clearError() {
+    errorEl.textContent = '';
+    errorEl.style.display = 'none';
+  }
+
+  function hideResult() {
+    currentPassword = '';
+    resultEl.textContent = '';
+    resultMeta.textContent = '';
+    resultCard.style.display = 'none';
+  }
+
+  goBtn.addEventListener('click', function () {
+    clearError();
+    var classes = selectedClasses();
+    var input = {
+      master: masterEl.value,
+      service: serviceEl.value,
+      length: parseInt(lengthEl.value, 10),
+      classes: classes,
+      excludeAmbiguous: excludeEl.checked,
+      generation: parseInt(generationEl.value, 10)
+    };
+
+    goBtn.disabled = true;
+    goBtn.textContent = '計算しています…';
+    core
+      .generatePassword(input)
+      .then(function (password) {
+        currentPassword = password;
+        resultEl.textContent = password;
+        resultMeta.textContent =
+          input.length + '文字・' + classes.length + '種' +
+          (input.excludeAmbiguous ? '・紛らわしい文字なし' : '') +
+          '・v' + input.generation + ' ／ ' + core.normalizeService(input.service);
+        resultCard.style.display = 'block';
+        resultCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      })
+      .catch(function (err) {
+        hideResult();
+        showError(err && err.message ? err.message : '計算できませんでした');
+      })
+      .then(function () {
+        goBtn.disabled = false;
+        goBtn.textContent = 'パスワードを作る';
+      });
+  });
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    goBtn.click();
+  });
+
+  copyBtn.addEventListener('click', function () {
+    if (!currentPassword) return;
+    var done = function () {
+      copyBtn.textContent = 'コピーしました';
+      copyBtn.classList.add('copied');
+      if (copiedTimer) clearTimeout(copiedTimer);
+      copiedTimer = setTimeout(function () {
+        copyBtn.textContent = 'コピー';
+        copyBtn.classList.remove('copied');
+      }, 2000);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(currentPassword).then(done, function () {
+        copyBtn.textContent = '長押しでコピー';
+      });
+    } else {
+      var range = document.createRange();
+      range.selectNodeContents(resultEl);
+      var selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      copyBtn.textContent = '選択しました（長押しでコピー）';
+    }
+  });
+
+  hideBtn.addEventListener('click', hideResult);
+
+  window.addEventListener('pagehide', hideResult);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') hideResult();
+  });
+})();
+</script>
+</body>
+</html>
